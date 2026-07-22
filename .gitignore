@@ -1,0 +1,4 @@
+.lucy/
+.genesis-cache/
+__pycache__/
+*.pyc

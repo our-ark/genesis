@@ -1,0 +1,20 @@
+[project]
+name = "genesis"
+version = "0.1.0"
+description = "Genesis is the creation tool of Our-Ark."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+genesis = "genesis.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["genesis*"]

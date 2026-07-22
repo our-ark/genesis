@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from genesis.creator import (
+    DEFAULT_ANCESTOR,
+    GenesisError,
+    SourceInspection,
+    create_agent,
+    inspect_source,
+    recycle_agent,
+)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="genesis")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    create = subparsers.add_parser("create", help="Create a local descendant agent.")
+    create.add_argument("name")
+    create.add_argument("--from", dest="ancestor", default=DEFAULT_ANCESTOR)
+    create.add_argument("--mission", required=True)
+    create.add_argument("--repo", required=True)
+    create.add_argument("--source", help="Local path or Git URL for the ancestor agent repo.")
+    create.add_argument("--ref", dest="source_ref", help="Pinned source commit or release tag.")
+    create.add_argument(
+        "--trust-source",
+        action="store_true",
+        help="Authorize execution of validation inherited from a remote source body.",
+    )
+    create.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Inspect the source and creation plan without writing the target repo.",
+    )
+
+    inspect = subparsers.add_parser(
+        "inspect-source",
+        help="Inspect a source body without executing inherited validation.",
+    )
+    inspect.add_argument("--from", dest="ancestor", default=DEFAULT_ANCESTOR)
+    inspect.add_argument("--source", help="Local path or Git URL for the ancestor agent repo.")
+    inspect.add_argument("--ref", dest="source_ref", help="Source commit or release tag.")
+
+    recycle = subparsers.add_parser("recycle", help="Recycle a local Genesis-created agent repo.")
+    recycle.add_argument("--repo", required=True)
+    recycle.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and display the repo that would be deleted.",
+    )
+    recycle.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm permanent deletion after validation.",
+    )
+
+    args = parser.parse_args()
+    try:
+        if args.command == "create":
+            if args.dry_run:
+                inspection = inspect_source(
+                    ancestor=args.ancestor,
+                    source=args.source,
+                    source_ref=args.source_ref,
+                )
+                _print_source_inspection(inspection)
+                print(f"Target: {Path(args.repo).expanduser().resolve()}")
+                print(f"Descendant: {args.name}")
+                print("Dry run only; no target files were written.")
+                return
+            result = create_agent(
+                name=args.name,
+                ancestor=args.ancestor,
+                mission=args.mission,
+                repo=Path(args.repo),
+                source=args.source,
+                source_ref=args.source_ref,
+                trust_source=args.trust_source,
+            )
+            print(f"Created {result.name} from {result.ancestor}.")
+            print(f"Repo: {result.repo}")
+            print(f"Launcher: {result.launcher}")
+            print(f"Parent at birth: {result.parent_commit_sha}")
+            print(f"Birth commit: {result.birth_commit_sha}")
+            print(f"Current commit: {result.commit_sha}")
+        elif args.command == "inspect-source":
+            inspection = inspect_source(
+                ancestor=args.ancestor,
+                source=args.source,
+                source_ref=args.source_ref,
+            )
+            _print_source_inspection(inspection)
+        elif args.command == "recycle":
+            if args.dry_run and args.yes:
+                raise GenesisError("Choose either --dry-run or --yes, not both.")
+            result = recycle_agent(
+                Path(args.repo),
+                confirmed=args.yes,
+                dry_run=args.dry_run,
+            )
+            action = "Would recycle" if not result.deleted else "Recycled"
+            print(f"{action} {result.name}: {result.repo}")
+    except GenesisError as error:
+        print(error)
+        sys.exit(1)
+
+
+def _print_source_inspection(inspection: SourceInspection) -> None:
+    schema = (
+        str(inspection.manifest_schema)
+        if inspection.manifest_schema is not None
+        else "legacy conventions"
+    )
+    command = "python " + " ".join(inspection.validation_args)
+    print(f"Source: {inspection.name} ({inspection.package})")
+    print(f"Generation: {inspection.generation}")
+    print(f"Commit: {inspection.commit_sha}")
+    print(f"Body manifest: {schema}")
+    print(f"Tracked body files: {len(inspection.body_files)}")
+    print(f"Inherited validation: {command}")
+
+
+if __name__ == "__main__":
+    main()

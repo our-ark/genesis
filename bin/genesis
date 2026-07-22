@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+genesis_python_supported() {
+  "$1" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1
+}
+
+genesis_find_python() {
+  local candidate
+
+  if [[ -n "${GENESIS_PYTHON:-}" ]]; then
+    if genesis_python_supported "$GENESIS_PYTHON"; then
+      printf '%s\n' "$GENESIS_PYTHON"
+      return 0
+    fi
+
+    printf 'genesis: GENESIS_PYTHON points to an unsupported interpreter: %s\n' "$GENESIS_PYTHON" >&2
+    printf 'genesis: Python >= 3.11 is required.\n' >&2
+    return 1
+  fi
+
+  for candidate in python3.13 python3.12 python3.11 python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1 && genesis_python_supported "$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+
+  printf 'genesis: Python >= 3.11 is required.\n' >&2
+  printf 'genesis: Install a supported Python or set GENESIS_PYTHON to its executable path.\n' >&2
+  return 1
+}
+
+python="$(genesis_find_python)" || exit 1
+
+cd "$ROOT"
+PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" exec "$python" -m genesis "$@"
