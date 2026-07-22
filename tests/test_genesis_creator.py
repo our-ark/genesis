@@ -52,6 +52,11 @@ class GenesisCreatorTests(unittest.TestCase):
             self.assertIn("source_path: src/eve", identity)
             self.assertNotIn("source_path: src/adam", identity)
             self.assertIn("- name: learn", identity)
+            self.assertIn(
+                "Treat code as body and repository history as lineage.",
+                identity,
+            )
+            self.assertNotIn("Git history as lineage", identity)
 
             package_init = (repo / "src" / "eve" / "__init__.py").read_text(
                 encoding="utf-8"
