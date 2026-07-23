@@ -24,6 +24,15 @@ Genesis is ready to announce only when every required item below is complete.
       python -m unittest discover -s tests -v
       ```
 
+- [x] Install the built package normally and verify that the installed CLI can
+      inspect a clean source, create a descendant, run inherited validation,
+      and pass the descendant tests:
+
+      ```bash
+      python -m pip install .
+      python scripts/verify_installed_create.py
+      ```
+
 - [x] Run the complete Enoch suite from a clean source commit:
 
       ```bash
@@ -46,8 +55,7 @@ Genesis is ready to announce only when every required item below is complete.
 ## Release identifiers
 
 - [x] Tag immutable Genesis and Enoch release commits.
-- [x] Replace README placeholder refs with the public Enoch release tag or full
-      commit.
+- [x] Replace remote creation refs with the reviewed full Enoch commit SHA.
 - [x] Update the paper's reproducibility snapshot with the final public commits,
       Python version, focused test counts, commands, and artifact URLs.
 - [x] Publish release notes that identify the manifest schema version and any

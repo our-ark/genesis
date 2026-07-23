@@ -1,9 +1,13 @@
+from contextlib import redirect_stdout
+from io import StringIO
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,12 +15,14 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from genesis.creator import (
     GenesisError,
+    _cache_root,
     _clone_failure_message,
     _sanitize_repo_url,
     create_agent,
     inspect_source,
     recycle_agent,
 )
+from genesis.cli import _print_source_inspection
 
 
 _PUBLIC_FIXTURE_TEMP: tempfile.TemporaryDirectory[str] | None = None
@@ -222,7 +228,7 @@ class GenesisCreatorTests(unittest.TestCase):
                     source_ref="v1.0.0",
                 )
 
-            with self.assertRaisesRegex(GenesisError, "requires an immutable --ref"):
+            with self.assertRaisesRegex(GenesisError, "full commit SHA"):
                 create_agent(
                     "eve",
                     "adam",
@@ -231,6 +237,27 @@ class GenesisCreatorTests(unittest.TestCase):
                     source=remote,
                     trust_source=True,
                 )
+
+            with self.assertRaisesRegex(GenesisError, "release tags are movable"):
+                create_agent(
+                    "eve",
+                    "adam",
+                    "Mission.",
+                    repo,
+                    source=remote,
+                    source_ref="v1.0.0",
+                    trust_source=True,
+                )
+
+    def test_cache_root_honors_explicit_writable_location(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            expected = Path(directory).resolve()
+            with patch.dict(
+                os.environ,
+                {"GENESIS_CACHE_DIR": str(expected)},
+                clear=False,
+            ):
+                self.assertEqual(_cache_root(), expected)
 
     def test_clone_failure_message_redacts_source_credentials(self) -> None:
         source = "https://oauth2:secret@example.invalid/seed.git"
@@ -479,6 +506,13 @@ class GenesisCreatorTests(unittest.TestCase):
                 "Add shared runtime dependency",
             )
 
+            inspection = inspect_source(ancestor="adam", source=source)
+            self.assertEqual(len(inspection.runtime_dependencies), 1)
+            self.assertEqual(
+                inspection.runtime_dependencies[0].requirement,
+                requirement,
+            )
+
             create_agent("eve", "adam", "Mission.", repo, source=source)
 
             self.assertTrue(
@@ -673,6 +707,15 @@ class GenesisCreatorTests(unittest.TestCase):
             inspection.validation_args,
             ("-m", "unittest", "discover", "-s", "tests"),
         )
+        self.assertEqual(inspection.runtime_dependencies, ())
+
+        output = StringIO()
+        with redirect_stdout(output):
+            _print_source_inspection(inspection)
+        rendered = output.getvalue()
+        self.assertIn(f"Materialized checkout: {inspection.root}", rendered)
+        self.assertIn("- genesis.toml", rendered)
+        self.assertIn("Runtime dependencies: none", rendered)
 
     def test_untracked_body_manifest_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -70,7 +70,7 @@ Learning should be selective. An agent should not blindly absorb every lesson.
 ```yaml
 lesson:
   id: natural-agency-v1
-  source_agent: adam
+  source_agent: enoch
   created_at: 2026-06-01
   required_capabilities:
     - coding

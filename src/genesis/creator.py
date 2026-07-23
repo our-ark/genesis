@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,7 @@ BODY_MANIFEST_PATH = Path("genesis.toml")
 DEFAULT_VALIDATION_ARGS = ("-m", "unittest", "discover", "-s", "tests")
 PRELOADED_DEPENDENCY_PATHS_ENV = "OUR_ARK_RUNTIME_DEPENDENCY_PATHS"
 PINNED_VCS_REVISION = re.compile(r"@[0-9a-fA-F]{40}(?=#|$)")
+FULL_COMMIT_SHA = re.compile(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
 EXACT_PACKAGE_REQUIREMENT = re.compile(
     r"[A-Za-z0-9][A-Za-z0-9_.-]*"
     r"(?:\[[A-Za-z0-9_.-]+(?:,[A-Za-z0-9_.-]+)*\])?"
@@ -91,6 +93,7 @@ class SourceInspection:
     manifest_schema: int | None
     body_files: tuple[Path, ...]
     validation_args: tuple[str, ...]
+    runtime_dependencies: tuple[RuntimeDependency, ...]
 
 
 def create_agent(
@@ -233,6 +236,11 @@ def inspect_source(
         if source_agent.manifest is not None
         else DEFAULT_VALIDATION_ARGS
     )
+    runtime_dependencies = (
+        source_agent.manifest.runtime_dependencies
+        if source_agent.manifest is not None
+        else ()
+    )
     return SourceInspection(
         name=source_agent.name,
         package=source_agent.package,
@@ -246,6 +254,7 @@ def inspect_source(
         ),
         body_files=body_files,
         validation_args=validation_args,
+        runtime_dependencies=runtime_dependencies,
     )
 
 
@@ -1273,6 +1282,21 @@ def _project_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def _cache_root() -> Path:
+    configured = os.environ.get("GENESIS_CACHE_DIR", "").strip()
+    if configured:
+        return Path(configured).expanduser().resolve()
+    if sys.platform == "darwin":
+        return (Path.home() / "Library" / "Caches" / "our-ark" / "genesis").resolve()
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA", "").strip()
+        root = Path(base).expanduser() if base else Path.home() / "AppData" / "Local"
+        return (root / "OurArk" / "Genesis" / "Cache").resolve()
+    base = os.environ.get("XDG_CACHE_HOME", "").strip()
+    root = Path(base).expanduser() if base else Path.home() / ".cache"
+    return (root / "our-ark" / "genesis").resolve()
+
+
 def _resolve_ancestor_source(
     source: Path | str | None = None,
     ancestor_package: str = DEFAULT_ANCESTOR,
@@ -1309,8 +1333,9 @@ def _resolve_ancestor_source(
             allow_untrusted_remote=allow_untrusted_remote,
             require_remote_ref=require_remote_ref,
         )
-    adjacent = _project_root().parent / ancestor_package
-    if adjacent.exists():
+    project_root = _project_root()
+    adjacent = project_root.parent / ancestor_package
+    if project_root.joinpath("pyproject.toml").is_file() and adjacent.exists():
         return _materialize_source(
             adjacent,
             ancestor_package,
@@ -1355,15 +1380,27 @@ def _materialize_source(
         )
     if require_remote_ref and not source_ref:
         raise GenesisError(
-            "Remote source creation requires an immutable --ref commit or release tag."
+            "Remote source creation requires --ref to be a full commit SHA."
         )
     if source_ref is not None:
         _validate_source_ref(source_ref)
+    if require_remote_ref:
+        _validate_remote_creation_ref(source_ref)
 
-    cache = _project_root() / ".genesis-cache" / cache_name
-    if cache.exists():
-        shutil.rmtree(cache)
-    cache.parent.mkdir(parents=True, exist_ok=True)
+    safe_source = _sanitize_repo_url(source_text)
+    cache_key = sha256(
+        f"{safe_source}\0{source_ref or 'HEAD'}".encode("utf-8")
+    ).hexdigest()[:12]
+    cache = _cache_root() / "sources" / f"{cache_name}-{cache_key}"
+    try:
+        if cache.exists():
+            shutil.rmtree(cache)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise GenesisError(
+            f"Could not prepare Genesis source cache at {cache}: {error}. "
+            "Set GENESIS_CACHE_DIR to a writable directory."
+        ) from error
     result = subprocess.run(
         [
             "git",
@@ -1397,8 +1434,16 @@ def _materialize_source(
                     f"Could not fetch pinned source ref {source_ref!r}: {details}"
                 )
             _git(["checkout", "--detach", "FETCH_HEAD"], cache)
+            if require_remote_ref:
+                resolved = _git(["rev-parse", "HEAD"], cache)
+                if resolved.lower() != source_ref.lower():
+                    raise GenesisError(
+                        f"Remote source resolved to {resolved}, not requested "
+                        f"commit {source_ref}."
+                    )
         else:
             _git(["checkout", "--detach", "HEAD"], cache)
+        _git(["remote", "set-url", "origin", safe_source], cache)
     except BaseException:
         shutil.rmtree(cache, ignore_errors=True)
         raise
@@ -1424,6 +1469,15 @@ def _validate_source_ref(source_ref: str) -> None:
         or ".." in source_ref
     ):
         raise GenesisError(f"Unsafe source ref: {source_ref!r}")
+
+
+def _validate_remote_creation_ref(source_ref: str | None) -> None:
+    if source_ref is None or FULL_COMMIT_SHA.fullmatch(source_ref) is None:
+        raise GenesisError(
+            "Remote source creation requires --ref to be a full 40- or "
+            "64-character commit SHA; release tags are movable and may only "
+            "be used for inspection."
+        )
 
 
 def _clone_failure_message(source: str, cache_name: str, stderr: str, stdout: str) -> str:

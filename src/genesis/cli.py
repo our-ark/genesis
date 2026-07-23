@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -24,7 +25,11 @@ def main() -> None:
     create.add_argument("--mission", required=True)
     create.add_argument("--repo", required=True)
     create.add_argument("--source", help="Local path or Git URL for the ancestor agent repo.")
-    create.add_argument("--ref", dest="source_ref", help="Pinned source commit or release tag.")
+    create.add_argument(
+        "--ref",
+        dest="source_ref",
+        help="Full source commit SHA; required for remote creation.",
+    )
     create.add_argument(
         "--trust-source",
         action="store_true",
@@ -118,9 +123,28 @@ def _print_source_inspection(inspection: SourceInspection) -> None:
     print(f"Source: {inspection.name} ({inspection.package})")
     print(f"Generation: {inspection.generation}")
     print(f"Commit: {inspection.commit_sha}")
+    print(f"Materialized checkout: {inspection.root}")
     print(f"Body manifest: {schema}")
-    print(f"Tracked body files: {len(inspection.body_files)}")
+    print(f"Tracked body files ({len(inspection.body_files)}):")
+    for body_file in inspection.body_files:
+        print(f"- {body_file}")
     print(f"Inherited validation: {command}")
+    if inspection.runtime_dependencies:
+        print(f"Runtime dependencies ({len(inspection.runtime_dependencies)}):")
+        for dependency in inspection.runtime_dependencies:
+            requirement = re.sub(
+                r"(https?://)[^/@\s]+@",
+                r"\1",
+                dependency.requirement,
+            )
+            print(
+                f"- {dependency.name}: {requirement} "
+                f"(import: {dependency.import_name})"
+            )
+            if dependency.local_source is not None:
+                print(f"  local source: {dependency.local_source}")
+    else:
+        print("Runtime dependencies: none")
 
 
 if __name__ == "__main__":

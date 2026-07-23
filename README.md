@@ -175,8 +175,9 @@ bin/myagent
 During development, Genesis prefers a local adjacent Enoch repo at `../enoch`.
 
 You can also point Genesis at any compatible agent repo. A remote source must be
-pinned and explicitly trusted because its inherited validation executes local
-code:
+inspected first, then pinned to a full commit SHA and explicitly trusted because
+its inherited validation executes local code. Tags are convenient for
+inspection, but remote creation rejects them because tags can move:
 
 ```bash
 genesis inspect-source \
@@ -189,9 +190,15 @@ genesis create my-agent \
   --mission "Help me run my local AI-native workflow." \
   --repo ../my-agent \
   --source https://github.com/our-ark/enoch.git \
-  --ref v0.1.0 \
+  --ref a4666d9955436a6e93d9f0ccd58ec6256ff20b68 \
   --trust-source
 ```
+
+`inspect-source` reports the materialized checkout, resolved commit, every
+tracked body file, inherited validation command, and pinned runtime
+dependencies. Remote checkouts are stored in the user cache directory, not
+inside the installed package. Set `GENESIS_CACHE_DIR` to choose a different
+writable cache location.
 
 The source must contain exactly one tracked identity under `src/`. Current
 source bodies declare a `genesis.toml` body contract, and Genesis copies only

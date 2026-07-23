@@ -13,8 +13,10 @@ type, and the smallest safe reproduction you can provide.
 
 An agent body contains executable code. Genesis runs the validation command
 declared by that body before accepting a birth. Inspect an unfamiliar source
-before authorizing it, pin remote creation to a reviewed commit or release tag,
-and use `--trust-source` only for code you intend to execute.
+before authorizing it, pin remote creation to a reviewed full commit SHA, and
+use `--trust-source` only for code you intend to execute. Release tags may be
+used for inspection, but Genesis does not accept them as the execution boundary
+because tags can move.
 
 Generated agents are ordinary local repositories. Genesis does not make their
 code semantically safe, sandbox their future runtime, or protect secrets placed

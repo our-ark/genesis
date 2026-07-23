@@ -1,5 +1,7 @@
 # Genesis Create / Recycle Design
 
+Status: implemented behavior.
+
 Genesis should be able to create a local descendant agent from any existing agent repo and recycle test agents during development.
 
 ## Create
@@ -20,16 +22,17 @@ V1 behavior:
 - write `.genesis-agent` as a safety marker
 - initialize Git and create the first commit
 
-The generated agent should start with:
+The generated agent starts with a canonical launcher:
 
 ```bash
-bin/my_agent
+bin/myagent
 ```
 
 ## Recycle
 
 ```bash
-bin/genesis recycle --repo ../my-agent
+genesis recycle --repo ../my-agent --dry-run
+genesis recycle --repo ../my-agent --yes
 ```
 
 V1 behavior:
@@ -37,7 +40,8 @@ V1 behavior:
 - delete only local repos with a `.genesis-agent` marker
 - refuse paths without the marker
 - never delete GitHub remotes
-- require no extra confirmation flag so repeated tests stay easy
+- require `--yes` for permanent deletion
+- support `--dry-run` for evidence review
 
 ## Identity
 
@@ -46,11 +50,13 @@ Only mission is provided at birth. Personality should emerge through co-evolutio
 Generated identity should include:
 
 ```yaml
-name: Adam
-ancestor: Adam
-generation: 1
+name: Myagent
+ancestor: Enoch
+generation: <parent generation + 1>
 mission: >
   Help me run my local AI-native workflow.
 ```
 
-Adam is the default source when no `--from` or `--source` is provided, but Genesis should not hard-code Adam as the only valid ancestor. A stronger descendant can become the starting point for a later descendant.
+Enoch is the default public reference body, but Genesis does not hard-code it
+as the only valid ancestor. Any compatible body can become the starting point
+for a later descendant.
