@@ -1,15 +1,32 @@
-# Genesis
+<p align="center">
+  <img src="docs/assets/genesis-icon.svg" alt="Genesis lineage icon" width="180">
+</p>
 
-Genesis is the creation engine of Our-Ark.
+<h1 align="center">Genesis</h1>
 
-It creates a new local agent repository from an existing Genesis-compatible
-ancestor agent.
+<p align="center">
+  <strong>Create an agent-owned software body from a trusted ancestor.</strong>
+</p>
 
-By default, Genesis creates descendants from the public `our-ark/enoch` body.
+<p align="center">
+  <a href="https://github.com/our-ark/genesis/actions/workflows/ci.yml"><img src="https://github.com/our-ark/genesis/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/our-ark/genesis/releases/latest"><img src="https://img.shields.io/github/v/release/our-ark/genesis" alt="Release"></a>
+  <a href="https://github.com/our-ark/genesis/blob/main/LICENSE"><img src="https://img.shields.io/github/license/our-ark/genesis" alt="Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/python-3.11--3.14-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11–3.14">
+</p>
 
-Genesis is public.
+<p align="center">
+  <a href="https://github.com/our-ark/genesis/releases/tag/v0.1.1">Genesis v0.1.1</a>
+  ·
+  <a href="https://github.com/our-ark/enoch/releases/tag/v0.2.0">Enoch v0.2.0 reference body</a>
+</p>
 
-In practical terms, Genesis gives AI Builders a way to create, own, and evolve local agent lineages.
+Genesis is the OurArk creation engine. It creates a new local agent repository
+from an existing Genesis-compatible ancestor. By default, it creates
+descendants from the public `our-ark/enoch` body.
+
+In practical terms, Genesis gives AI Builders a way to create, own, and evolve
+local agent lineages.
 
 ---
 
