@@ -17,8 +17,8 @@ Genesis is ready to announce only when every required item below is complete.
 
 ## Reproducibility gates
 
-- [x] Run Genesis tests on Python 3.11, 3.12, and 3.13 with no skipped core
-      descent tests:
+- [x] Run Genesis tests on Python 3.11, 3.12, 3.13, and 3.14 with no skipped
+      core descent tests:
 
       ```bash
       python -m unittest discover -s tests -v
@@ -61,10 +61,25 @@ Genesis is ready to announce only when every required item below is complete.
 - [x] Publish release notes that identify the manifest schema version and any
       compatibility break.
 
-## v0.1.0 verification record
+## v0.1.1 public release verification record
 
-- Genesis public history begins at a clean root and exposes only `main` and the
-  `v0.1.0` release tag.
+- Genesis v0.1.1 is built from the final clean-root `main` commit and is the
+  first public open-source release; v0.1.0 remains a pre-OSS preview.
+- Enoch v0.2.0 source commit:
+  `c38b034ec7a80c0442734eeac1aa9e30a3e271a6`.
+- Genesis: 29 tests passed locally on Python 3.12; GitHub Actions passed on
+  Python 3.11, 3.12, 3.13, and 3.14, plus macOS/Python 3.12.
+- The normally installed Genesis package inspected a source, created a
+  descendant, ran inherited validation, and passed descendant tests.
+- The Genesis × Enoch gate anonymously materialized the pinned public Enoch
+  v0.2.0 commit, created a fresh descendant, passed inherited validation before
+  both birth-related commits, and preserved pinned shared-library boundaries.
+- Gitleaks 8.30.1 reported no leaks in the final Genesis public history.
+
+## v0.1.0 pre-OSS preview verification record
+
+- Genesis's clean release-candidate history began at a clean root with only
+  `main` and the `v0.1.0` preview tag.
 - Enoch v0.1.0 source commit:
   `a4666d9955436a6e93d9f0ccd58ec6256ff20b68`.
 - Genesis: 28 tests passed locally on Python 3.12; GitHub Actions passed on
@@ -74,4 +89,4 @@ Genesis is ready to announce only when every required item below is complete.
 - The Genesis × Enoch gate created and validated a fresh descendant from the
   public Enoch v0.1.0 tag without copying private state or shared-library
   source.
-- Gitleaks 8.30.1 reported no leaks in either final public history.
+- Gitleaks 8.30.1 reported no leaks in either release-candidate history.

@@ -133,7 +133,7 @@ content and must not appear in `genesis.toml`.
 
 Requirements:
 
-* Python 3.11, 3.12, or 3.13
+* Python 3.11, 3.12, 3.13, or 3.14
 * Git
 
 Clone the public repositories next to each other and install Genesis:
@@ -183,14 +183,14 @@ inspection, but remote creation rejects them because tags can move:
 genesis inspect-source \
   --from enoch \
   --source https://github.com/our-ark/enoch.git \
-  --ref v0.1.0
+  --ref v0.2.0
 
 genesis create my-agent \
   --from enoch \
   --mission "Help me run my local AI-native workflow." \
   --repo ../my-agent \
   --source https://github.com/our-ark/enoch.git \
-  --ref a4666d9955436a6e93d9f0ccd58ec6256ff20b68 \
+  --ref c38b034ec7a80c0442734eeac1aa9e30a3e271a6 \
   --trust-source
 ```
 
@@ -233,9 +233,10 @@ validation = ["-m", "unittest", "discover", "-s", "tests"]
 
 [[runtime_dependencies]]
 name = "telegram-vision"
-requirement = "our-ark-telegram-vision @ git+https://github.com/our-ark/enoch.git@a4666d9955436a6e93d9f0ccd58ec6256ff20b68#subdirectory=libraries/telegram-vision"
+requirement = "our-ark-telegram-vision @ git+https://github.com/our-ark/enoch.git@6d894d9beb882af7e5f57900b2323361510262de#subdirectory=libraries/telegram-vision"
 import_name = "our_ark_telegram_vision"
 local_source = "libraries/telegram-vision/src"
+optional = true
 ```
 
 The validation array contains arguments passed to the active Python
