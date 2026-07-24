@@ -101,17 +101,17 @@ It creates the starting point of an agent lineage.
 
 ## Repository Model
 
-Our-Ark keeps source bodies and the creation engine separate:
+OurArk keeps source bodies and the creation engine separate:
 
 ```text
 our-ark/genesis
   public creation engine
   no bundled agent body inside
-  shows how Our-Ark creates local agent lineages
+  shows how OurArk creates local agent lineages
 
 our-ark/enoch
   public reference body
-  a real agent repo with its own body and lifecycle
+  a reference agent repo with its own body and lifecycle
   the default source for new descendants
 
 another compatible body

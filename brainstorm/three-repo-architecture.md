@@ -2,14 +2,14 @@
 
 Status: implemented architecture.
 
-Our-Ark separates public reference bodies and creation tooling.
+OurArk separates public reference bodies and creation tooling.
 
 ## Repositories
 
 ```text
 our-ark/enoch
   public reference body
-  a real agent with its own repository, runtime, skills, and evolution
+  an identity-bearing agent body with its own repository, runtime, skills, and evolution
   default source for new descendants
 
 our-ark/genesis
