@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+from importlib.metadata import version
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 import genesis
 
@@ -23,11 +25,23 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+    expected_version = tomllib.loads(
+        ROOT.joinpath("pyproject.toml").read_text(encoding="utf-8")
+    )["project"]["version"]
+    installed_version = version("genesis")
+    if installed_version != expected_version:
+        print(
+            f"Installed Genesis version {installed_version} does not match "
+            f"source version {expected_version}.",
+            file=sys.stderr,
+        )
+        return 1
 
     with tempfile.TemporaryDirectory(prefix="genesis-installed-e2e-") as directory:
         root = Path(directory)
         source = root / "seed"
         target = root / "nova"
+        extension = root / "research-extension"
         cache = root / "cache"
         _create_seed(source)
 
@@ -141,8 +155,73 @@ def main() -> int:
             cwd=target,
         )
 
-    print(f"Installed package: {package_path}")
-    print("Installed inspect, create, inherited validation, and descendant tests passed.")
+        extended = _run(
+            [
+                sys.executable,
+                "-m",
+                "genesis",
+                "extend",
+                "research-extension",
+                "--repo",
+                str(extension),
+                "--description",
+                "research a bounded question",
+                "--command",
+                "research",
+            ],
+            environment,
+        )
+        for expected in (
+            "Created agent extension research-extension.",
+            "Command: /research",
+            "Agent Extension API: 1",
+            "Enoch: 0.4.0",
+        ):
+            if expected not in extended:
+                print(
+                    f"Installed extension scaffold omitted {expected!r}.",
+                    file=sys.stderr,
+                )
+                return 1
+        manifest = extension / "agent-extension.toml"
+        project = extension / "pyproject.toml"
+        conformance = extension / "tests" / "test_research_extension_extension.py"
+        if not all(path.is_file() for path in (manifest, project, conformance)):
+            print(
+                "Installed CLI did not create the complete extension package.",
+                file=sys.stderr,
+            )
+            return 1
+        project_data = tomllib.loads(project.read_text(encoding="utf-8"))
+        manifest_data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        entry_points = project_data["project"]["entry-points"][
+            "our_ark.extensions"
+        ]
+        if entry_points.get("research-extension") != (
+            "research_extension.extension:create_extension"
+        ):
+            print("Generated package omitted extension discovery.", file=sys.stderr)
+            return 1
+        if (
+            manifest_data.get("api_version") != 1
+            or manifest_data.get("host_version") != "0.4.0"
+        ):
+            print(
+                "Generated package omitted stable extension provenance.",
+                file=sys.stderr,
+            )
+            return 1
+        if "AgentExtensionConformanceMixin" not in conformance.read_text(
+            encoding="utf-8"
+        ):
+            print("Generated package omitted extension conformance.", file=sys.stderr)
+            return 1
+
+    print(f"Installed Genesis {installed_version}: {package_path}")
+    print(
+        "Installed inspect, create, extend, inherited validation, and "
+        "descendant tests passed."
+    )
     return 0
 
 

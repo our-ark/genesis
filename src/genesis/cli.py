@@ -13,6 +13,10 @@ from genesis.creator import (
     inspect_source,
     recycle_agent,
 )
+from genesis.extension import (
+    STABLE_ENOCH_COMMIT,
+    create_extension_package,
+)
 
 
 def main() -> None:
@@ -48,6 +52,37 @@ def main() -> None:
     inspect.add_argument("--from", dest="ancestor", default=DEFAULT_ANCESTOR)
     inspect.add_argument("--source", help="Local path or Git URL for the ancestor agent repo.")
     inspect.add_argument("--ref", dest="source_ref", help="Source commit or release tag.")
+
+    extend = subparsers.add_parser(
+        "extend",
+        help="Create an independently packaged Enoch AgentExtension.",
+    )
+    extend.add_argument("name")
+    extend.add_argument("--repo", required=True)
+    extend.add_argument(
+        "--description",
+        required=True,
+        help="One-line command summary for /help.",
+    )
+    extend.add_argument(
+        "--command",
+        dest="extension_command",
+        help="Chat command name; defaults to the normalized extension name.",
+    )
+    extend.add_argument(
+        "--help-heading",
+        help="One-line /help section heading.",
+    )
+    extend.add_argument(
+        "--enoch-ref",
+        default=STABLE_ENOCH_COMMIT,
+        help="Full Enoch host commit SHA; defaults to the v0.4.0 release.",
+    )
+    extend.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Display the extension package plan without writing it.",
+    )
 
     recycle = subparsers.add_parser("recycle", help="Recycle a local Genesis-created agent repo.")
     recycle.add_argument("--repo", required=True)
@@ -98,6 +133,31 @@ def main() -> None:
                 source_ref=args.source_ref,
             )
             _print_source_inspection(inspection)
+        elif args.command == "extend":
+            result = create_extension_package(
+                args.name,
+                repo=Path(args.repo),
+                description=args.description,
+                command=args.extension_command,
+                help_heading=args.help_heading,
+                enoch_ref=args.enoch_ref,
+                dry_run=args.dry_run,
+            )
+            action = "Would create" if result.dry_run else "Created"
+            print(f"{action} agent extension {result.name}.")
+            print(f"Repo: {result.repo}")
+            print(f"Package: {result.package}")
+            print(f"Command: /{result.command}")
+            print(f"Agent Extension API: {result.api_version}")
+            print(
+                f"Enoch: {result.enoch_version} "
+                f"({result.enoch_commit})"
+            )
+            print(f"Files ({len(result.files)}):")
+            for path in result.files:
+                print(f"- {path.as_posix()}")
+            if result.dry_run:
+                print("Dry run only; no extension files were written.")
         elif args.command == "recycle":
             if args.dry_run and args.yes:
                 raise GenesisError("Choose either --dry-run or --yes, not both.")
