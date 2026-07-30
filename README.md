@@ -5,7 +5,7 @@
 <h1 align="center">Genesis</h1>
 
 <p align="center">
-  <strong>Create an agent-owned software body from a trusted ancestor.</strong>
+  <strong>Create a lineage or extend an agent through a trusted boundary.</strong>
 </p>
 
 <p align="center">
@@ -16,14 +16,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/our-ark/genesis/releases/tag/v0.1.1">Genesis v0.1.1</a>
+  <a href="https://github.com/our-ark/genesis/releases/tag/v0.2.0">Genesis v0.2.0</a>
   ·
-  <a href="https://github.com/our-ark/enoch/releases/tag/v0.2.0">Enoch v0.2.0 reference body</a>
+  <a href="https://github.com/our-ark/enoch/releases/tag/v0.4.0">Enoch v0.4.0 reference body</a>
 </p>
 
-Genesis is the OurArk creation engine. It creates a new local agent repository
-from an existing Genesis-compatible ancestor. By default, it creates
-descendants from the public `our-ark/enoch` body.
+Genesis is the OurArk creation and composition engine. It creates a new local
+agent repository from an existing Genesis-compatible ancestor, or scaffolds a
+bounded capability for an existing Enoch runtime. By default, descendants and
+extensions target the public `our-ark/enoch` body.
 
 In practical terms, Genesis gives AI Builders a way to create, own, and evolve
 local agent lineages.
@@ -35,6 +36,15 @@ local agent lineages.
 Genesis creates a standalone local agent repo.
 
 That repo becomes the agent's body: its runtime, tools, memory interfaces, tests, workflows, and evolution path.
+
+Genesis also creates independently packaged AgentExtensions that add bounded
+domain capabilities while preserving Enoch as the single runtime and lifecycle
+owner.
+
+| Operation | Result | Use when |
+| --- | --- | --- |
+| `genesis create` | A new independently versioned descendant body | Identity, mission, and the inherited body should evolve together |
+| `genesis extend` | A composable AgentExtension package | A bounded capability should reuse an existing Enoch runtime |
 
 ```bash
 python3 -m pip install -e .
@@ -56,6 +66,20 @@ bin/myagent
 
 Enoch is the public reference body. Your new repository is an independently
 versioned descendant with fresh private state.
+
+Create a composable capability without copying the Enoch body:
+
+```bash
+genesis extend research \
+  --repo ../research-extension \
+  --description "research a bounded question" \
+  --command research \
+  --help-heading "Research"
+```
+
+The generated package is pinned to Enoch v0.4.0 and includes its
+`our_ark.extensions` entry point, provenance manifest, governed command
+handler, and Enoch conformance test.
 
 ---
 
@@ -200,14 +224,14 @@ inspection, but remote creation rejects them because tags can move:
 genesis inspect-source \
   --from enoch \
   --source https://github.com/our-ark/enoch.git \
-  --ref v0.2.0
+  --ref v0.4.0
 
 genesis create my-agent \
   --from enoch \
   --mission "Help me run my local AI-native workflow." \
   --repo ../my-agent \
   --source https://github.com/our-ark/enoch.git \
-  --ref c38b034ec7a80c0442734eeac1aa9e30a3e271a6 \
+  --ref 9f95fc2c9a4b1c3c8d4cf282e32ac8a8b9318cd7 \
   --trust-source
 ```
 
@@ -231,7 +255,67 @@ final target untouched. Successful birth produces an independently versioned
 repository and records the full parent-at-birth and descendant-birth commits in
 `.agent/lineage.yaml`.
 
-### Body manifest
+---
+
+## Extend an Existing Runtime
+
+`genesis extend` scaffolds an independently installable package for Enoch's
+public AgentExtension API. It does not copy Enoch, select providers, create a
+second queue, or take over polling and delivery.
+
+```bash
+genesis extend project-manager \
+  --repo ../project-manager \
+  --description "manage project graphs and work contracts" \
+  --command project \
+  --help-heading "Communication & collaboration"
+```
+
+The target must be absent or empty. Genesis writes the package transactionally
+and produces:
+
+```text
+project-manager/
+├── agent-extension.toml
+├── pyproject.toml
+├── README.md
+├── src/project_manager/extension.py
+└── tests/test_project_manager_extension.py
+```
+
+`agent-extension.toml` records AgentExtension API version 1 and the immutable
+Enoch host commit. `pyproject.toml` publishes the factory through the
+`our_ark.extensions` entry-point group. The generated conformance test uses
+Enoch's public `AgentExtensionConformanceMixin`.
+
+Preview without writing:
+
+```bash
+genesis extend project-manager \
+  --repo ../project-manager \
+  --description "manage project graphs and work contracts" \
+  --dry-run
+```
+
+Genesis v0.2.0 defaults to the Enoch v0.4.0 release commit. Advanced users may
+select a later compatible Enoch body with `--enoch-ref`, but the value must be
+a complete immutable commit SHA:
+
+```bash
+genesis extend project-manager \
+  --repo ../project-manager \
+  --description "manage project graphs and work contracts" \
+  --enoch-ref 9f95fc2c9a4b1c3c8d4cf282e32ac8a8b9318cd7
+```
+
+Install the generated package in Enoch's environment and select the extension
+through private instance configuration or `ENOCH_EXTENSIONS`. Extension
+packages are trusted Python code, not sandbox boundaries, and should be
+reviewed before installation.
+
+---
+
+## Body Manifest
 
 `genesis.toml` declares the compatibility boundary:
 
@@ -274,7 +358,9 @@ symbol, and environment-marker forms remain case-only transformations. For
 example, `my-agent` becomes identity `Myagent`, package `myagent`, and launcher
 `bin/myagent`; the repository path may still contain separators.
 
-### Safe recycle
+---
+
+## Safe Recycle
 
 Preview permanent deletion first:
 
