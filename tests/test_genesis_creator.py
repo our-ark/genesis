@@ -445,7 +445,9 @@ class GenesisCreatorTests(unittest.TestCase):
             self.assertIn('package = "eve"', manifest)
             self.assertIn('"src/eve"', manifest)
 
-    def test_runtime_dependency_is_imported_but_library_is_not_copied(self) -> None:
+    def test_identity_named_runtime_dependency_stays_stable_and_is_not_copied(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "adam-source"
@@ -455,41 +457,40 @@ class GenesisCreatorTests(unittest.TestCase):
             library = (
                 source
                 / "libraries"
-                / "telegram-vision"
+                / "adam-manager"
                 / "src"
-                / "our_ark_telegram_vision"
+                / "adam_manager"
                 / "__init__.py"
             )
             library.parent.mkdir(parents=True)
-            library.write_text('CONTRACT = "telegram-vision/v1"\n', encoding="utf-8")
-            adapter = source / "src" / "adam" / "telegram_vision_adapter.py"
+            library.write_text('CONTRACT = "adam-manager/v1"\n', encoding="utf-8")
+            adapter = source / "src" / "adam" / "manager_adapter.py"
             adapter.write_text(
-                "from our_ark_telegram_vision import CONTRACT\n",
+                "from adam_manager import CONTRACT\n",
                 encoding="utf-8",
             )
             inherited_test = source / "tests" / "test_adam_shared_skill.py"
             inherited_test.write_text(
                 "import unittest\n\n"
-                "from adam.telegram_vision_adapter import CONTRACT\n\n"
+                "from adam.manager_adapter import CONTRACT\n\n"
                 "class AdamSharedSkillTests(unittest.TestCase):\n"
                 "    def test_contract(self) -> None:\n"
-                "        self.assertEqual(CONTRACT, 'telegram-vision/v1')\n",
+                "        self.assertEqual(CONTRACT, 'adam-manager/v1')\n",
                 encoding="utf-8",
             )
             revision = "0123456789abcdef0123456789abcdef01234567"
             requirement = (
-                "our-ark-telegram-vision @ "
-                f"git+https://github.com/our-ark/enoch.git@{revision}"
-                "#subdirectory=libraries/telegram-vision"
+                "adam-manager @ "
+                f"git+https://github.com/our-ark/adam-manager.git@{revision}"
             )
             manifest = source / "genesis.toml"
             manifest.write_text(
                 manifest.read_text(encoding="utf-8")
                 + "\n[[runtime_dependencies]]\n"
-                + 'name = "telegram-vision"\n'
+                + 'name = "adam-manager"\n'
                 + f'requirement = "{requirement}"\n'
-                + 'import_name = "our_ark_telegram_vision"\n'
-                + 'local_source = "libraries/telegram-vision/src"\n',
+                + 'import_name = "adam_manager"\n'
+                + 'local_source = "libraries/adam-manager/src"\n',
                 encoding="utf-8",
             )
             project = source / "pyproject.toml"
@@ -516,7 +517,7 @@ class GenesisCreatorTests(unittest.TestCase):
             create_agent("eve", "adam", "Mission.", repo, source=source)
 
             self.assertTrue(
-                (repo / "src" / "eve" / "telegram_vision_adapter.py").is_file()
+                (repo / "src" / "eve" / "manager_adapter.py").is_file()
             )
             self.assertTrue(
                 (repo / "tests" / "test_eve_shared_skill.py").is_file()
@@ -526,8 +527,14 @@ class GenesisCreatorTests(unittest.TestCase):
             descendant_manifest = (repo / "genesis.toml").read_text(encoding="utf-8")
             self.assertIn(requirement, descendant_project)
             self.assertIn(requirement, descendant_manifest)
-            self.assertNotIn("our-ark/eve.git", descendant_project)
-            self.assertNotIn("our-ark/eve.git", descendant_manifest)
+            self.assertIn('name = "adam-manager"', descendant_manifest)
+            self.assertIn('import_name = "adam_manager"', descendant_manifest)
+            self.assertNotIn('name = "eve-manager"', descendant_manifest)
+            self.assertNotIn('import_name = "eve_manager"', descendant_manifest)
+            adapter_text = (
+                repo / "src" / "eve" / "manager_adapter.py"
+            ).read_text(encoding="utf-8")
+            self.assertIn("from adam_manager import CONTRACT", adapter_text)
 
     def test_manifest_rejects_runtime_dependency_inside_body(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

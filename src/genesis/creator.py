@@ -684,16 +684,21 @@ def _transform_file_text(
     transformed = _transform_text(text, source_agent, package, display_name)
     if source_agent.manifest is not None:
         for dependency in source_agent.manifest.runtime_dependencies:
-            transformed_requirement = _transform_text(
+            for stable_value in (
                 dependency.requirement,
-                source_agent,
-                package,
-                display_name,
-            )
-            transformed = transformed.replace(
-                transformed_requirement,
-                dependency.requirement,
-            )
+                dependency.import_name,
+                dependency.name,
+            ):
+                transformed_value = _transform_text(
+                    stable_value,
+                    source_agent,
+                    package,
+                    display_name,
+                )
+                transformed = transformed.replace(
+                    transformed_value,
+                    stable_value,
+                )
     transformed = transformed.replace(
         "the first Genesis-born agent",
         "a Genesis-born agent",
