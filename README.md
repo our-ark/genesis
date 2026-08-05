@@ -12,6 +12,7 @@
   <a href="https://github.com/our-ark/genesis/actions/workflows/ci.yml"><img src="https://github.com/our-ark/genesis/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/our-ark/genesis/releases/latest"><img src="https://img.shields.io/github/v/release/our-ark/genesis" alt="Release"></a>
   <a href="https://github.com/our-ark/genesis/blob/main/LICENSE"><img src="https://img.shields.io/github/license/our-ark/genesis" alt="Apache-2.0"></a>
+  <a href="https://arxiv.org/abs/2607.28691"><img src="https://img.shields.io/badge/paper-arXiv%3A2607.28691-B31B1B" alt="arXiv:2607.28691"></a>
   <img src="https://img.shields.io/badge/python-3.11--3.14-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11–3.14">
 </p>
 
@@ -28,6 +29,10 @@ extensions target the public `our-ark/enoch` body.
 
 In practical terms, Genesis gives AI Builders a way to create, own, and evolve
 local agent lineages.
+
+The architecture and its Genesis and Enoch reference implementations are
+described in [*Code Is the Body: Agent-Owned Software Bodies for Recursive
+Evolution and Descent*](https://arxiv.org/abs/2607.28691).
 
 ---
 
