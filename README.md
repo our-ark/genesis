@@ -30,9 +30,22 @@ extensions target the public `our-ark/enoch` body.
 In practical terms, Genesis gives AI Builders a way to create, own, and evolve
 local agent lineages.
 
-The architecture and its Genesis and Enoch reference implementations are
+## Research Foundation
+
+Genesis implements the recursive-descent and inherited-validation mechanisms
 described in [*Code Is the Body: Agent-Owned Software Bodies for Recursive
-Evolution and Descent*](https://arxiv.org/abs/2607.28691).
+Evolution and Descent*](https://arxiv.org/abs/2607.28691). The paper's frozen
+snapshot uses [Genesis
+v0.1.1](https://github.com/our-ark/genesis/releases/tag/v0.1.1) at commit
+[`e7bb896`](https://github.com/our-ark/genesis/commit/e7bb896411db0d82710fab50c1978b825297844f),
+together with [Enoch
+v0.3.1](https://github.com/our-ark/enoch/releases/tag/v0.3.1).
+
+Current Genesis development includes capabilities added after that snapshot.
+Use current release documentation for current behavior and the frozen releases
+when reproducing the paper. The [OurArk research
+notes](https://github.com/our-ark/.github/blob/main/docs/papers/code-is-the-body.md)
+record the evaluated artifacts, citation, terminology, and reproduction steps.
 
 ---
 
@@ -390,109 +403,19 @@ GitHub remote.
 
 ---
 
-## Core Architecture
+## Architecture
 
-This is the target architecture for Genesis-created agents.
+OurArk treats a versioned repository as the agent's identity-bearing software
+body, distinct from private instance state and a replaceable reasoner. The
+human custodian retains authority over mission, permissions, deployment, and
+promotion.
 
-### 1. The DNA Repo
-
-The agent's codebase is its body.
-
-It contains the runtime, tools, memory interfaces, communication protocols, tests, and evolution machinery.
-
-When the agent needs to grow, it changes this body through normal software development practices:
-
-* branches
-* diffs
-* tests
-* reviews
-* merges
-
-The repo is where continuity lives.
-
-The repo is where evolution becomes inspectable.
-
----
-
-### 2. The Watchdog
-
-The watchdog is the life-support system.
-
-It runs outside the agent's writable body.
-
-It monitors the agent process, reloads it after approved upgrades, and restores the previous working state if a new body crashes.
-
-The watchdog should be small, boring, and reliable.
-
----
-
-### 3. The Cloud Reasoning Engine
-
-The agent may call frontier cloud models for reasoning.
-
-The cloud model is not the organism.
-
-It is an external reasoning engine used to propose actions, plans, and mutations.
-
-The local body remains the source of continuity, ownership, and agent identity.
-
-To reduce hallucination risk, cloud reasoning should interact with the body through structured schemas, explicit tool calls, and local validation.
-
----
-
-### 4. The Digital Immune System
-
-An agent cannot evolve if it destroys itself.
-
-Every mutation should be tested before it is absorbed.
-
-The immune system includes:
-
-* unit tests
-* integration tests
-* policy checks
-* budget limits
-* rollback plans
-* human review
-
-Evolution is not arbitrary self-modification.
-
-Evolution is proposed change under selection pressure.
-
----
-
-## Why Code Lineage Matters
-
-The uniqueness of an agent should not come from a prompt alone.
-
-It should come from:
-
-* its inherited ancestor
-* its local code history
-* its tools
-* its memories
-* its tests
-* its human's preferences
-* its environment
-* its approved mutations
-
-This is the difference between a clone and a lineage.
-
-A clone is copied.
-
-A lineage is inherited, mutated, tested, and selected.
-
----
-
-## Design Principles
-
-* **Local first** — the agent's body and history live on the human's machine.
-* **Human sovereign** — the human can inspect, edit, fork, or delete the agent.
-* **No black-box dependency** — cloud models may reason, but the local repo owns continuity.
-* **Evolution through Git** — mutations happen through branches, diffs, tests, and review.
-* **Minimal core** — avoid framework lock-in and unnecessary abstractions.
-* **Safety through structure** — test, validate, budget, log, and roll back.
-* **Co-evolution** — the human improves the agent, and the agent helps the human level up.
+Genesis implements the descent boundary: it resolves a trusted source body,
+copies its declared body rather than private state, transforms identity and
+mission, runs inherited validation, and records immutable birth provenance in
+an independent repository. The paper is the canonical explanation of the
+broader architecture; this README documents Genesis-specific commands and
+contracts.
 
 ---
 
@@ -524,6 +447,14 @@ Build your agent.
 Evolve yourself.
 
 Become AI Native.
+
+---
+
+## Citation
+
+Cite [*Code Is the Body*](https://arxiv.org/abs/2607.28691) when referring to
+the OurArk architecture. When reporting experiments or implementation results,
+also cite the exact Genesis release using [CITATION.cff](CITATION.cff).
 
 ---
 
