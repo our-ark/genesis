@@ -126,7 +126,7 @@ From there, the agent can adapt to its human, its habitat, and its work.
 
 A Genesis-created agent is a standalone local repository with:
 
-* its own agent identity
+* its own versioned `body.yaml` identity contract
 * its own launcher
 * its own mission
 * inherited code from an ancestor
@@ -259,13 +259,17 @@ dependencies. Remote checkouts are stored in the user cache directory, not
 inside the installed package. Set `GENESIS_CACHE_DIR` to choose a different
 writable cache location.
 
-The source must contain exactly one tracked identity under `src/`. Current
-source bodies declare a `genesis.toml` body contract, and Genesis copies only
+The source must contain exactly one tracked `body.yaml` under `src/`; legacy
+sources with one `identity.yaml` remain supported and keep that filename for
+compatibility. Current source bodies declare a `genesis.toml` body contract,
+and Genesis copies only
 the manifest's Git-tracked UTF-8 paths. A private legacy body without a
 manifest can still be used through the narrower convention-based compatibility
 path; its new descendant receives an explicit manifest at birth. Ignored or
 untracked artifacts such as credentials, memories, logs, instance state, and
-bytecode caches are never part of descent.
+bytecode caches are never part of descent. In particular, private `self.json`
+is not inherited: a descendant receives a new body and may later install its
+own portable personal identity.
 
 Before accepting birth, Genesis runs the inherited validation against a staging
 repository. A failed transformation, dirty validation, or failed test leaves the

@@ -29,6 +29,55 @@ _PUBLIC_FIXTURE_TEMP: tempfile.TemporaryDirectory[str] | None = None
 
 
 class GenesisCreatorTests(unittest.TestCase):
+    def test_creates_body_yaml_descendant_from_modern_source(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            source = workspace / "adam-modern"
+            repo = workspace / "eve"
+            _clone_adam_source(source)
+            legacy = source / "src" / "adam" / "identity.yaml"
+            body = source / "src" / "adam" / "body.yaml"
+            legacy.rename(body)
+            source_test = source / "tests" / "test_adam_identity.py"
+            source_test.write_text(
+                source_test.read_text(encoding="utf-8").replace(
+                    "identity.yaml",
+                    "body.yaml",
+                ),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "add", "-A"], cwd=source, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Genesis Test",
+                    "-c",
+                    "user.email=genesis-test@our-ark.local",
+                    "commit",
+                    "-qm",
+                    "Migrate body contract",
+                ],
+                cwd=source,
+                check=True,
+            )
+
+            create_agent(
+                name="eve",
+                ancestor="adam",
+                mission="A modern body-contract descendant.",
+                repo=repo,
+                source=source,
+            )
+
+            rendered = (repo / "src" / "eve" / "body.yaml").read_text(
+                encoding="utf-8"
+            )
+            legacy_exists = (repo / "src" / "eve" / "identity.yaml").exists()
+
+        self.assertFalse(legacy_exists)
+        self.assertIn("body_file: src/eve/body.yaml", rendered)
+
     def test_creates_agent_repo_from_adam(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory) / "eve"

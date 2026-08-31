@@ -72,7 +72,8 @@ class SourceAgent:
     name: str
     generation: int
     root: Path
-    identity_text: str
+    body_text: str
+    body_path: Path
     manifest: BodyManifest | None
 
 
@@ -158,7 +159,7 @@ def create_agent(
             generation,
             copy_manifest,
         )
-        _write_identity(
+        _write_body(
             staging,
             source_agent,
             package,
@@ -170,7 +171,12 @@ def create_agent(
         _write_lineage(staging, ancestor_name, source_agent, parent_commit_sha)
         _write_readme(staging, display_name, ancestor_name, mission.strip())
         if not staging.joinpath("pyproject.toml").exists():
-            _write_pyproject(staging, package, display_name)
+            _write_pyproject(
+                staging,
+                package,
+                display_name,
+                source_agent.body_path.name,
+            )
         if not staging.joinpath(BODY_MANIFEST_PATH).exists():
             _write_body_manifest(staging, package, validation_args)
         _write_marker(staging, display_name, ancestor_name)
@@ -360,7 +366,7 @@ def _source_copy_manifest(source_agent: SourceAgent) -> tuple[Path, ...]:
 
     required = {
         Path(".gitignore"),
-        body_root / "identity.yaml",
+        source_agent.body_path,
         Path("bin") / source_agent.package,
     }
     selected_set = set(selected)
@@ -810,7 +816,7 @@ def _replace_expected_ancestor_in_test(text: str, test_name: str, expected: str)
     return text[:start] + block + text[next_test:]
 
 
-def _write_identity(
+def _write_body(
     repo: Path,
     source_agent: SourceAgent,
     package: str,
@@ -819,8 +825,16 @@ def _write_identity(
     generation: int,
     mission: str,
 ) -> None:
-    path = repo / "src" / package / "identity.yaml"
-    skills = _render_skill_index(source_agent.identity_text, source_agent.package, package, source_agent.name, display_name)
+    filename = source_agent.body_path.name
+    path = repo / "src" / package / filename
+    body_file_key = "body_file" if filename == "body.yaml" else "identity_file"
+    skills = _render_skill_index(
+        source_agent.body_text,
+        source_agent.package,
+        package,
+        source_agent.name,
+        display_name,
+    )
     mission_block = _indent_block(mission, 2)
     path.write_text(
         f"""name: {_yaml_scalar(display_name)}
@@ -847,7 +861,7 @@ principles:
 body:
   package: {package}
   source_path: src/{package}
-  identity_file: src/{package}/identity.yaml
+  {body_file_key}: src/{package}/{filename}
 
 skills:
 {skills}
@@ -960,7 +974,12 @@ bin/{package}
     )
 
 
-def _write_pyproject(repo: Path, package: str, display_name: str) -> None:
+def _write_pyproject(
+    repo: Path,
+    package: str,
+    display_name: str,
+    body_filename: str,
+) -> None:
     repo.joinpath("pyproject.toml").write_text(
         f"""[project]
 name = "{package}"
@@ -983,7 +1002,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-{package} = ["identity.yaml"]
+{package} = ["{body_filename}"]
 """,
         encoding="utf-8",
     )
@@ -1073,11 +1092,14 @@ def _validate_recyclable_repo(repo: Path) -> str:
             f"Refusing to recycle {repo}: marker has no agent_name."
         )
     package = _package_name(name)
-    required = (
-        repo / ".agent" / "lineage.yaml",
+    body_files = (
+        repo / "src" / package / "body.yaml",
         repo / "src" / package / "identity.yaml",
     )
+    required = (repo / ".agent" / "lineage.yaml",)
     missing = [path.relative_to(repo).as_posix() for path in required if not path.is_file()]
+    if not any(path.is_file() for path in body_files):
+        missing.append(f"src/{package}/body.yaml")
     if missing:
         raise GenesisError(
             f"Refusing to recycle {repo}: missing agent evidence "
@@ -1494,32 +1516,41 @@ def _clone_failure_message(source: str, cache_name: str, stderr: str, stdout: st
 
 def _inspect_source_agent(source_root: Path) -> SourceAgent:
     tracked = _git_tracked_files(source_root)
-    identity_files = [
+    body_files = [
+        path
+        for path in tracked
+        if len(path.parts) == 3
+        and path.parts[0] == "src"
+        and path.name == "body.yaml"
+    ]
+    contract_files = body_files or [
         path
         for path in tracked
         if len(path.parts) == 3
         and path.parts[0] == "src"
         and path.name == "identity.yaml"
     ]
-    if len(identity_files) != 1:
+    if len(contract_files) != 1:
         raise GenesisError(
-            f"Source repo must contain exactly one tracked agent identity under src/: {source_root}"
+            "Source repo must contain exactly one tracked body.yaml (or legacy "
+            f"identity.yaml) under src/: {source_root}"
         )
-    identity_file = source_root / identity_files[0]
+    body_file = source_root / contract_files[0]
     try:
-        identity = identity_file.read_text(encoding="utf-8")
+        body_text = body_file.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
         raise GenesisError(
-            f"Tracked agent identity is not UTF-8 text: {identity_files[0].as_posix()}"
+            f"Tracked agent body is not UTF-8 text: {contract_files[0].as_posix()}"
         ) from error
-    body = identity_file.parent
+    body = body_file.parent
     package = body.name
     return SourceAgent(
         package=package,
-        name=_read_identity_scalar(identity, "name") or _display_name(body.name),
-        generation=_read_identity_int(identity, "generation", default=0),
+        name=_read_body_scalar(body_text, "name") or _display_name(body.name),
+        generation=_read_body_int(body_text, "generation", default=0),
         root=source_root,
-        identity_text=identity,
+        body_text=body_text,
+        body_path=contract_files[0],
         manifest=_load_body_manifest(source_root, tracked, package),
     )
 
@@ -1541,13 +1572,13 @@ def _transformed_validation_args(
 
 
 def _render_skill_index(
-    identity_text: str,
+    body_text: str,
     source_package: str,
     package: str,
     source_name: str,
     display_name: str,
 ) -> str:
-    skills = _parse_identity_skills(identity_text)
+    skills = _parse_body_skills(body_text)
     if not skills:
         skills = [
             {"name": "coding", "path": f"src/{source_package}/skills/coding"},
@@ -1573,11 +1604,11 @@ def _render_skill_index(
     return "\n".join(rendered)
 
 
-def _parse_identity_skills(identity_text: str) -> list[dict[str, str]]:
+def _parse_body_skills(body_text: str) -> list[dict[str, str]]:
     skills: list[dict[str, str]] = []
     current: dict[str, str] | None = None
     in_skills = False
-    for raw_line in identity_text.splitlines():
+    for raw_line in body_text.splitlines():
         stripped = raw_line.strip()
         if stripped == "skills:":
             in_skills = True
@@ -1603,13 +1634,13 @@ def _parse_identity_skills(identity_text: str) -> list[dict[str, str]]:
     return skills
 
 
-def _read_identity_scalar(text: str, key: str) -> str | None:
+def _read_body_scalar(text: str, key: str) -> str | None:
     match = re.search(rf"^{re.escape(key)}:\s*(.+?)\s*$", text, re.MULTILINE)
     return match.group(1).strip() if match else None
 
 
-def _read_identity_int(text: str, key: str, default: int) -> int:
-    value = _read_identity_scalar(text, key)
+def _read_body_int(text: str, key: str, default: int) -> int:
+    value = _read_body_scalar(text, key)
     if value is None:
         return default
     try:
