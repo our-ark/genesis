@@ -11,8 +11,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
-from typing import Iterator
+from typing import Callable, Iterator
 from urllib.parse import SplitResult, urlsplit, urlunsplit
 
 
@@ -35,6 +36,19 @@ EXACT_PACKAGE_REQUIREMENT = re.compile(
 
 class GenesisError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class BirthValidation:
+    """An observed validation command, not an assertion that birth was accepted."""
+
+    phase: str
+    staged_tree_sha: str
+    command: tuple[str, ...]
+    returncode: int
+    stdout: str
+    stderr: str
+    elapsed_seconds: float
 
 
 @dataclass(frozen=True)
@@ -105,6 +119,7 @@ def create_agent(
     source: Path | str | None = None,
     source_ref: str | None = None,
     trust_source: bool = False,
+    validation_observer: Callable[[BirthValidation], None] | None = None,
 ) -> CreateResult:
     if repo is None:
         raise GenesisError("Target repo is required.")
@@ -187,6 +202,7 @@ def create_agent(
                 display_name,
                 validation_args,
                 dependency_python_paths=dependency_paths,
+                validation_observer=validation_observer,
             )
         commit_sha = _git(["rev-parse", "--short", "HEAD"], staging)
 
@@ -1127,6 +1143,7 @@ def _init_git(
     validation_args: tuple[str, ...],
     *,
     dependency_python_paths: tuple[Path, ...] = (),
+    validation_observer: Callable[[BirthValidation], None] | None = None,
 ) -> str:
     _git(["init"], repo)
     _git(["add", "."], repo)
@@ -1134,6 +1151,8 @@ def _init_git(
         repo,
         validation_args,
         dependency_python_paths=dependency_python_paths,
+        phase="body",
+        validation_observer=validation_observer,
     )
     _clean_validation_artifacts(repo)
     _assert_birth_tree_unchanged(repo)
@@ -1145,6 +1164,8 @@ def _init_git(
         repo,
         validation_args,
         dependency_python_paths=dependency_python_paths,
+        phase="provenance",
+        validation_observer=validation_observer,
     )
     _clean_validation_artifacts(repo)
     _assert_birth_tree_unchanged(repo)
@@ -1157,6 +1178,8 @@ def _validate_generated_agent(
     validation_args: tuple[str, ...],
     *,
     dependency_python_paths: tuple[Path, ...] = (),
+    phase: str = "body",
+    validation_observer: Callable[[BirthValidation], None] | None = None,
 ) -> None:
     environment = os.environ.copy()
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -1176,14 +1199,27 @@ def _validate_generated_agent(
         )
     else:
         environment.pop(PRELOADED_DEPENDENCY_PATHS_ENV, None)
+    command = (sys.executable, *validation_args)
+    staged_tree_sha = _git(["write-tree"], repo) if validation_observer else ""
+    started = time.monotonic()
     result = subprocess.run(
-        [sys.executable, *validation_args],
+        list(command),
         cwd=repo,
         env=environment,
         text=True,
         capture_output=True,
         check=False,
     )
+    if validation_observer is not None:
+        validation_observer(BirthValidation(
+            phase=phase,
+            staged_tree_sha=staged_tree_sha,
+            command=command,
+            returncode=result.returncode,
+            stdout=result.stdout,
+            stderr=result.stderr,
+            elapsed_seconds=round(time.monotonic() - started, 3),
+        ))
     if result.returncode == 0:
         return
     details = (result.stderr.strip() or result.stdout.strip() or "Inherited tests failed.").strip()

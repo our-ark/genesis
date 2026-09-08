@@ -399,11 +399,24 @@ GitHub remote.
 
 - Run the public tests: `python -m unittest discover -s tests -v`
 - Run the Genesis × Enoch gate:
-  `python scripts/verify_enoch_descent.py --source ../enoch --ref HEAD`
+  `python scripts/verify_enoch_descent.py --source ../enoch --ref HEAD --report /tmp/genesis-descent.json`
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a change.
 - Report vulnerabilities through the process in [SECURITY.md](SECURITY.md).
 - Complete the [OSS release checklist](docs/oss-release-checklist.md) before
   publishing a release.
+
+The cross-artifact gate now creates **two full-body generations by default**.
+The second birth uses the first descendant as its source, so shared libraries
+must resolve through their inherited dependency declarations rather than the
+original checkout's local library paths. `--generations 1` is a smoke check,
+not a recursive-compatibility check. The JSON report retains immutable source,
+birth and evaluated revisions, each validation gate's staged tree and raw
+output, and reported unittest failures and skips. A successful command may
+include skipped tests; it is not a claim that every discovered test passed.
+
+Reports can contain paths or test output from the selected source. Review them
+before sharing, especially when evaluating private bodies. Temporary descendants
+are removed when the gate exits; no agent service or remote repository is created.
 
 ---
 

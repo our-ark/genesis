@@ -52,6 +52,13 @@ Genesis is ready to announce only when every required item below is complete.
 - [x] Inspect the generated descendant and confirm that no private source state
       crossed the manifest boundary.
 
+For new releases, the cross-artifact command defaults to two generations. Keep
+the `--report` JSON as a release artifact, inspect its failure/skip counts, and
+check the exact evaluated revisions. A one-generation result or the historical
+verification records below do not establish compatibility of newer body and
+dependency revisions. The second birth must use the generated descendant,
+without restoring excluded libraries from the original checkout.
+
 ## Release identifiers
 
 - [x] Tag immutable Genesis and Enoch release commits.

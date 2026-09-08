@@ -29,6 +29,26 @@ _PUBLIC_FIXTURE_TEMP: tempfile.TemporaryDirectory[str] | None = None
 
 
 class GenesisCreatorTests(unittest.TestCase):
+    def test_observes_both_birth_gates_and_exact_staged_trees(self) -> None:
+        observations = []
+        with tempfile.TemporaryDirectory() as directory:
+            result = create_agent(
+                name="eve", ancestor="adam", mission="Observed birth.",
+                repo=Path(directory) / "eve", source=_adam_source(),
+                validation_observer=observations.append,
+            )
+            self.assertEqual([item.phase for item in observations], ["body", "provenance"])
+            self.assertEqual(observations[0].staged_tree_sha,
+                             _git_head(result.repo, result.birth_commit_sha + "^{tree}"))
+            self.assertEqual(observations[1].staged_tree_sha,
+                             _git_head(result.repo, "HEAD^{tree}"))
+        for item in observations:
+            self.assertEqual(item.returncode, 0)
+            self.assertIn("Ran ", item.stderr)
+            self.assertIn("OK", item.stderr)
+            self.assertEqual(item.command[0], sys.executable)
+            self.assertGreaterEqual(item.elapsed_seconds, 0)
+
     def test_creates_body_yaml_descendant_from_modern_source(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             workspace = Path(directory)
@@ -361,6 +381,7 @@ class GenesisCreatorTests(unittest.TestCase):
             self.assertFalse(any(path.endswith(".pyc") for path in tracked))
 
     def test_create_validates_inherited_tests_before_birth_commit(self) -> None:
+        observations = []
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "adam-source"
@@ -390,9 +411,14 @@ class GenesisCreatorTests(unittest.TestCase):
                     mission="A descendant whose birth must be rejected.",
                     repo=repo,
                     source=source,
+                    validation_observer=observations.append,
                 )
 
             self.assertFalse(repo.exists())
+            self.assertEqual(len(observations), 1)
+            self.assertEqual(observations[0].phase, "body")
+            self.assertNotEqual(observations[0].returncode, 0)
+            self.assertIn("inherited contract failed", observations[0].stderr)
 
     def test_birth_removes_ignored_private_state_created_by_validation(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
